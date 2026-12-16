@@ -12,6 +12,7 @@ import MenuItem from '@mui/material/MenuItem';
 import ListItemIcon from '@mui/material/ListItemIcon';
 import { GraduationCap, LayoutDashboard, LogOut, Home } from 'lucide-react';
 import { useApp } from '../context/AppContext';
+import DbStatus from './DbStatus';
 import { scrollToSection } from '../utils/useLenis';
 
 interface NavbarProps {
@@ -20,7 +21,7 @@ interface NavbarProps {
 }
 
 export default function Navbar({ onOpenAuth, onOpenDashboard }: NavbarProps) {
-  const { user, signOut } = useApp();
+  const { user, items, signOut, liveEvents, loading } = useApp();
   const [anchorEl, setAnchorEl] = useState<null | HTMLElement>(null);
 
   return (
@@ -46,9 +47,13 @@ export default function Navbar({ onOpenAuth, onOpenDashboard }: NavbarProps) {
           </Typography>
         </Box>
 
+        <Box sx={{ display: { xs: 'none', md: 'flex' }, gap: 1, alignItems: 'center' }}>
+          <DbStatus totalItems={items.length} events={liveEvents} loading={loading} />
+        </Box>
+
         <Box sx={{ display: { xs: 'none', md: 'flex' }, gap: 1 }}>
           <Button color="inherit" startIcon={<Home size={16} />} onClick={() => scrollToSection('home')}>Home</Button>
-          <Button color="inherit" onClick={() => scrollToSection('browse')}>Browse Items</Button>
+          <Button color="inherit" onClick={() => scrollToSection('browse')}>Browse</Button>
           <Button color="inherit" onClick={() => scrollToSection('how-it-works')}>How It Works</Button>
         </Box>
 

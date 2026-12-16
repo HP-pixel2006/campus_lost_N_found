@@ -221,16 +221,21 @@ export async function addMessage(msg: Omit<ChatMessage, 'id' | 'createdAt'>): Pr
 }
 
 export async function getThreads(userId: string, items: Item[]): Promise<Array<{ itemId: string; messages: ChatMessage[] }>> {
-  const itemIds = items.filter((i) => i.userId === userId).map((i) => i.id);
+  // Threads the user participates in: messages on their own items (received)
+  // plus messages they sent on anyone's items.
+  const myItemIds = items.filter((i) => i.userId === userId).map((i) => i.id);
   const { data, error } = await supabase
     .from('chat_messages')
     .select('*')
-    .in('item_id', itemIds.length ? itemIds : ['00000000-0000-0000-0000-000000000000'])
+    .or(
+      myItemIds.length
+        ? `from_user_id.eq.${userId},item_id.in.(${myItemIds.join(',')})`
+        : `from_user_id.eq.${userId}`,
+    )
     .order('created_at', { ascending: true });
   if (error) throw new Error(error.message);
-  const rows = (data as ChatRow[]).filter((r) => r.from_user_id === userId);
   const byItem = new Map<string, ChatMessage[]>();
-  for (const r of rows) {
+  for (const r of data as ChatRow[]) {
     const list = byItem.get(r.item_id) ?? [];
     list.push(rowToMessage(r));
     byItem.set(r.item_id, list);

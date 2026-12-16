@@ -1,18 +1,20 @@
 # Campus Lost and Found
 
-A modern full-stack web app for reuniting students with their lost belongings on campus — built with React + Vite, Material UI, Three.js, Framer Motion, and Lenis.
+A modern full-stack web app for reuniting students with their lost belongings on campus — built with React + Vite, Material UI, Three.js, Framer Motion, and Lenis, backed by Supabase (Postgres + Auth + Storage + Realtime).
 
 ## Features
 
 - **Interactive 3D hero** — a glowing wireframe sphere orbited by stylized campus essentials (backpack, keys, laptop, ID card) that reacts to your mouse, built with `@react-three/fiber` + `drei`.
 - **Buttery scrolling** — Lenis inertial smooth scrolling across the landing page.
 - **Physics-based animations** — Framer Motion staggered reveals, magnetic buttons, shared-layout card transitions, and springy modals.
-- **Auth** — glassmorphic sign in / sign up with college email + student ID (mock database layer, swappable for Supabase/Firebase).
-- **15-day retention** — every post carries a creation timestamp, shows an "Expires in N days" badge, and is automatically archived/hid after 15 days.
-- **Reporting** — a 3-step drawer to report lost or found items with photo upload and live preview.
-- **My Posts dashboard** — edit, resolve/claim, or delete your reports; see your chat threads.
-- **Smart Match engine** — keyword, category, and location similarity scoring pairs lost reports with found items and shows a glowing "87% Smart Match" badge, plus a dedicated Smart Matches tab.
-- **Private in-app chat** — message the finder or owner through a real-time style chat drawer. No phone numbers or emails are ever exposed.
+- **Centralized shared database** — all users, items, and chat messages live in shared Supabase tables (no per-user isolation). Every post is saved with `authorId`/`authorName` and is instantly visible to every other user.
+- **Real-time sync** — Postgres change subscriptions push new posts and chat messages to all open clients instantly; a localStorage `storage` event pings cross-tab refreshes as a fallback. A live **Database Status** indicator in the navbar shows total active records and pulses on incoming changes.
+- **Auth** — Supabase email/password sign in / sign up with student ID, wrapped in a glassmorphic modal. Four demo accounts are one click away.
+- **15-day retention** — every item stores `created_at` plus a server-generated `expires_at` (created_at + 15 days); expired items are filtered out on every fetch, and each card shows a live "Expires in N days" badge.
+- **Reporting** — a 3-step drawer to report lost or found items with photo upload (stored in Supabase Storage) and live preview.
+- **My Posts dashboard** — edit, resolve/claim, or delete your reports; see your chat inbox.
+- **Smart Match engine** — keyword, category, and location similarity scoring pairs lost reports with found items across the entire shared database, showing a glowing "87% Smart Match" badge plus a dedicated Smart Matches tab.
+- **Private in-app chat** — message the finder or owner through a real-time chat drawer tied to the item and participant IDs. No phone numbers or emails are ever exposed.
 
 ## Getting started
 
@@ -21,42 +23,38 @@ npm install
 npm run dev
 ```
 
-Open the printed local URL in your browser. The app seeds demo accounts and realistic items on first load.
+Open the printed local URL in your browser. The shared Supabase database ships with 9 realistic items posted by 4 demo students so you can immediately test cross-user visibility.
 
 ### Demo accounts
 
-All demo accounts use the password `campus123`:
+All demo accounts use the password `campus123` (one-click fill on the Sign In tab):
 
-| Name        | Email                     | Student ID |
-| ----------- | ------------------------- | ---------- |
-| Jordan Patel| jordan.patel@campus.edu   | S10234     |
-| Maya Chen   | maya.chen@campus.edu      | S10458     |
-| Sam Rivera  | sam.rivera@campus.edu     | S10877     |
-| Priya Nair  | priya.nair@campus.edu     | S11032     |
-| Alex Osei   | alex.osei@campus.edu      | S11419     |
+| Name        | Email               | Student ID |
+| ----------- | ------------------- | ---------- |
+| Alex Osei   | alex@campus.edu     | S11419     |
+| Priya Nair  | priya@campus.edu    | S11032     |
+| Jordan Patel| jordan@campus.edu   | S10234     |
+| Maya Chen   | maya@campus.edu     | S10458     |
 
-Or create your own account through the Sign Up tab.
+Log in as one user in a normal tab and another in a private/incognito tab to watch posts and chats sync live between them.
 
 ## Project structure
 
 ```
 src/
-├── components/     # Navbar, HeroScene (3D), ItemCard, drawers, modals
+├── components/     # Navbar, DbStatus, HeroScene (3D), ItemCard, drawers, modals
 ├── pages/          # HomePage (hero, feed, how-it-works), DashboardPage
-├── context/        # AppContext (auth + items state)
-├── services/       # database.ts (storage layer), seedData.ts (demo data)
+├── context/        # AppContext (auth, items, realtime subscriptions, sync events)
+├── services/       # supabaseClient.ts, supabaseData.ts (data layer)
 ├── utils/          # types.ts, smartMatch.ts, useLenis.ts
 └── theme.ts        # MUI dark glassmorphism theme
+supabase/
+└── migrations/     # tables, RLS policies, storage bucket, realtime, expiry trigger
 ```
 
-## Swapping the mock database
+## Data architecture
 
-All persistence flows through `src/services/database.ts`, which currently uses
-`localStorage`. To move to a real backend (Supabase, Firebase), replace the
-function bodies in that one file with API calls — the rest of the app is
-agnostic to the storage layer.
-
-## Data retention
-
-Posts older than 15 days (`RETENTION_DAYS` in `src/utils/types.ts`) are purged
-on app load and hidden from the feed. Adjust the constant to change the policy.
+- `profiles`, `items`, and `chat_messages` are global shared collections — items are never nested inside a user object. Rows carry `user_id` / `user_name` as authorship metadata only.
+- Row-level security keeps writes owner-scoped (you can only edit/delete your own posts and messages) while reads are shared across all signed-in users.
+- `expires_at` is generated server-side (`created_at + 15 days`) via trigger; clients filter on fetch, so nothing is ever destructively deleted automatically.
+- Realtime is enabled on `items` and `chat_messages` through the `supabase_realtime` publication.

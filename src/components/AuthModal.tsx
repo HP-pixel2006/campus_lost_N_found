@@ -14,6 +14,13 @@ import { GraduationCap } from 'lucide-react';
 import { useApp } from '../context/AppContext';
 import { AuthError } from '../services/supabaseData';
 
+const DEMO_ACCOUNTS = [
+  { email: 'alex@campus.edu', label: 'Alex Osei' },
+  { email: 'priya@campus.edu', label: 'Priya Nair' },
+  { email: 'jordan@campus.edu', label: 'Jordan Patel' },
+  { email: 'maya@campus.edu', label: 'Maya Chen' },
+];
+
 interface AuthModalProps {
   open: boolean;
   onClose: () => void;
@@ -98,6 +105,28 @@ export default function AuthModal({ open, onClose }: AuthModalProps) {
             <Button variant="contained" size="large" onClick={submit} disabled={busy} startIcon={busy ? <CircularProgress size={18} color="inherit" /> : undefined}>
               {busy ? 'Please wait...' : mode === 'signin' ? 'Sign In' : 'Create Account'}
             </Button>
+            {mode === 'signin' && !busy && (
+              <Box sx={{ pt: 1 }}>
+                <Typography variant="caption" color="text.secondary" sx={{ display: 'block', mb: 1, textAlign: 'center' }}>
+                  or try a demo account (password: campus123)
+                </Typography>
+                <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 0.8, justifyContent: 'center' }}>
+                  {DEMO_ACCOUNTS.map((d) => (
+                    <Box
+                      key={d.email}
+                      onClick={() => set({ email: d.email, password: 'campus123' })}
+                      sx={{
+                        px: 1.4, py: 0.5, borderRadius: 99, fontSize: 12, cursor: 'pointer',
+                        border: '1px solid rgba(99,102,241,0.4)', color: '#A5B4FC',
+                        '&:hover': { backgroundColor: 'rgba(99,102,241,0.15)' },
+                      }}
+                    >
+                      {d.label}
+                    </Box>
+                  ))}
+                </Box>
+              </Box>
+            )}
           </Stack>
         </Box>
       </motion.div>
