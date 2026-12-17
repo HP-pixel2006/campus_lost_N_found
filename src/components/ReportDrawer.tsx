@@ -68,9 +68,11 @@ export default function ReportDrawer({ open, onClose, editItem }: ReportDrawerPr
 
   const handleImage = async (file: File | undefined) => {
     if (!file) return;
-    const reader = new FileReader();
-    reader.onload = () => set({ imageUrl: String(reader.result) });
-    reader.readAsDataURL(file);
+    try {
+      set({ imageUrl: await fileToCompressedDataUrl(file) });
+    } catch {
+      setError('Could not read that image. Try a different photo.');
+    }
   };
 
   const canSubmit = form.title.trim() && form.description.trim() && user && !busy;
@@ -101,6 +103,35 @@ export default function ReportDrawer({ open, onClose, editItem }: ReportDrawerPr
   };
 
   const steps = ['Details', 'Description', 'Photo'];
+
+/**
+ * Phone cameras produce multi-MB images (and iOS may hand over HEIC).
+ * Downscale to a reasonable JPEG data URL so preview + upload stay reliable.
+ */
+async function fileToCompressedDataUrl(file: File, maxDim = 1600): Promise<string> {
+  try {
+    const bitmap = await createImageBitmap(file);
+    const scale = Math.min(1, maxDim / Math.max(bitmap.width, bitmap.height));
+    const w = Math.round(bitmap.width * scale);
+    const h = Math.round(bitmap.height * scale);
+    const canvas = document.createElement('canvas');
+    canvas.width = w;
+    canvas.height = h;
+    const ctx = canvas.getContext('2d');
+    if (!ctx) throw new Error('no canvas');
+    ctx.drawImage(bitmap, 0, 0, w, h);
+    bitmap.close();
+    return canvas.toDataURL('image/jpeg', 0.85);
+  } catch {
+    // Decode failed (e.g. unusual format) — fall back to the raw file.
+    return new Promise<string>((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onload = () => resolve(String(reader.result));
+      reader.onerror = () => reject(new Error('read failed'));
+      reader.readAsDataURL(file);
+    });
+  }
+}
 
   return (
     <Drawer
@@ -161,7 +192,9 @@ export default function ReportDrawer({ open, onClose, editItem }: ReportDrawerPr
       {step === 2 && (
         <Stack spacing={2.5} component={motion.div} initial={{ opacity: 0, x: 20 }} animate={{ opacity: 1, x: 0 }}>
           <Box
+            component="label"
             sx={{
+              display: 'block',
               border: '2px dashed rgba(255,255,255,0.15)',
               borderRadius: 3,
               p: 4,
@@ -169,18 +202,22 @@ export default function ReportDrawer({ open, onClose, editItem }: ReportDrawerPr
               cursor: 'pointer',
               '&:hover': { borderColor: '#6366F1', backgroundColor: 'rgba(99,102,241,0.06)' },
             }}
-            onClick={() => document.getElementById('report-image-input')?.click()}
           >
+            <input
+              type="file"
+              accept="image/*"
+              onChange={(e) => { void handleImage(e.target.files?.[0]); e.target.value = ''; }}
+              style={{
+                position: 'absolute', width: 1, height: 1,
+                opacity: 0, overflow: 'hidden', clip: 'rect(0 0 0 0)',
+              }}
+            />
             <UploadCloud size={32} style={{ margin: '0 auto 8px', color: '#6366F1' }} />
-            <Typography variant="body2">Click to upload a photo</Typography>
+            <Typography variant="body2">Tap to add a photo</Typography>
+            <Typography variant="caption" color="text.secondary" sx={{ display: 'block', mt: 0.5 }}>
+              Choose from your gallery or take a new photo
+            </Typography>
           </Box>
-          <input
-            id="report-image-input"
-            type="file"
-            accept="image/*"
-            hidden
-            onChange={(e) => handleImage(e.target.files?.[0])}
-          />
           {form.imageUrl && (
             <Box component="img" src={form.imageUrl} alt="preview" sx={{ width: '100%', height: 200, objectFit: 'cover', borderRadius: 2 }} />
           )}
